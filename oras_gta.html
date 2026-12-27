@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+    <link href="public/css/style.css" rel="stylesheet" type="text/css">
+    <title>Sahil Karanth</title>
+</head>
+<body>
+    
+  <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/Portfolio">Sahil Karanth</a>
+        <nav class="site-nav">
+          <a href="/Portfolio">Home</a>
+          <a href="astrophotography.html">Astrophotography</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="container">
+    
+        <h1>
+            GTA Wanted Level in Pokémon
+        </h1>
+
+        <p>
+            In this project, I added a GTA style wanted system to Pokémon Omega Ruby on the Nintendo 3DS. You can steal from shops and break into people's houses, and
+            each crime earns you a wanted star. The more stars you have, the harder the police come after you.
+        </p>
+
+        <p>
+            It's a plugin written in C++ that gets loaded into the game while it runs. There's no public source code for the game, so the real challenge was <b>reverse engineering</b>:
+            working out where the game keeps things in memory and which of its functions I could call myself. I wanted to learn how that works, and adding GTA to Pokémon seemed like a fun way to do it.
+        </p>
+
+        <p>
+            I used <b>AI (Claude) heavily</b> in this project, both to steer me through the reverse engineering and to write a lot of the code. Reverse engineering with no AI steering is very difficult and this project has helped me appreciate that.
+            There's more on who did what <a href="#ai-usage">at the bottom of this page</a>.
+        </p>
+
+        <p>Thanks to Nanquitas and PabloMK7 for the <a href="https://github.com/PabloMK7/CTRPluginFramework-BlankTemplate" target="_blank" rel="noopener noreferrer">plugin template</a> this is built on.</p>
+
+        <a href="https://github.com/Sahil-Karanth/ORAS-GTA-Plugin" target="_blank" rel="noopener noreferrer">
+            <button type="button" class="btn btn-link">View on GitHub</button>
+        </a>
+
+        <p>Below are the two crimes: shoplifting, then breaking and entering.</p>
+
+        <div class="row">
+            <div class="col-md-6">
+                <img src="public/images/gta_oras_shop_stealing.jpg" class="img-fluid" alt="Stealing from a Poké Mart with four wanted stars">
+            </div>
+            <div class="col-md-6">
+                <img src="public/images/gta_oras_break_and_enter.jpg" class="img-fluid" alt="Breaking into a house in Petalburg City">
+            </div>
+        </div>
+
+        <p>And here are the included consequences of police encounters and the maximum wanted level (which can trigger a blackout)</p>
+
+        <div class="row">
+            <div class="col-md-6">
+                <img src="public/images/gta_oras_cop_encounter.jpg" class="img-fluid" alt="A battle against a police Herdier">
+            </div>
+            <div class="col-md-6">
+                <img src="public/images/gta_oras_most_wanted.jpg" class="img-fluid" alt="Five red stars and a most wanted banner">
+            </div>
+        </div>
+
+        <p>
+            User Features:
+        </p>
+        
+        <ul>
+            <li>Shoplifting by holding L while you buy something, which gets you the item for free</li>
+            <li>Breaking and entering by walking into someone's house</li>
+            <li>Wanted stars and a money counter on screen, with one star fading every 30 seconds</li>
+            <li>Cop encounters from two stars, where wild Pokémon get swapped for higher levelled Growlithe, Arcanine, Herdier, Stoutland or Cobalion</li>
+            <li>Chase music from three stars</li>
+            <li>Every wild encounter being a cop from four stars</li>
+            <li>Getting busted every third time you hit five stars, where you black out to the Pokemon centre</li>
+        </ul>
+        
+        <p>
+            Technical Features:
+        </p>
+        
+        <ul>
+            <li>C++ using CTRPluginFramework, a library for making 3DS plugins</li>
+            <li>Searching the game's memory to find values like money and the current map</li>
+            <li>Static analysis of the game's ARM code with Ghidra</li>
+            <li>Following pointer chains to data that moves around in memory</li>
+            <li>Working out the state machine that runs a battle</li>
+            <li>Working out the music player system</li>
+            <li>Calling the game's own functions through function pointers</li>
+            <li>Python scripts for extracting the game's code and filtering memory searches</li>
+        </ul>
+
+        <h2>Demo Video</h2>
+        <p>Coming soon!</p>
+
+        <h2>Finding Values in Memory</h2>
+
+        <p>
+            The plugin runs inside the game, so it can read and write the game's memory. The hard part is knowing where to look. Money is easy to find as you can see the number on screen - search for it, spend some,
+            then search again until there's hardly anything left to check. Other addreses are harder to find and require snapshots of memory and filtering addresses that change/stay the same as you perform different actions.
+            I used this when finding the map ID where I also used heuristics like filtering large values out and searching over 2 bytes instead of 4.
+        </p>
+
+        <p>
+            Breaking and entering needed the ID of the current map, which the game never shows you. I walked in and out of houses over and over, keeping only the values that changed at doors. That still left over 1,300, so I filtered them in Python and
+            spotted the same sequence of numbers in <b>8 different places</b>. It went 6, 227, then back to 6, exactly like going into a house and back out.
+        </p>
+
+        <h2>Getting Busted</h2>
+
+        <p>
+            To make the player black out, I had to get the game to do it for me. I opened the game's code in <b>Ghidra</b>, which turns machine code back into rough C. Almost all of the names are gone, but C++ leaves some class names behind and one of them sounded a lot like losing a battle.
+            Following what pointed to it led me to the function that runs a whole battle.
+        </p>
+
+        <p>
+            It turned out to be a <b>state machine</b>, where each step of the battle is a case in a big switch statement. The plan was to copy the step that starts the blackout, which required care because closing the map also unloads code the game needs when you wake up.
+        </p>
+
+        <h2>Finding the Music</h2>
+
+        <p>
+            Battles have their own music, so something in the battle function had to change it. One function was being given one of two odd looking numbers, and my guess was that they were song IDs. I added a debug menu to call it with any number I typed in, and music started playing!
+        </p>
+
+        <p>
+            When a chase ends the normal music has to come back, so I also needed to read <b>which song is playing</b>. The game keeps this in a sound manager object that can move around in memory, but there's a pointer to it that never moves. This gives a <b>pointer chain</b> where
+            you follow the pointer to the sound manager, then look a fixed an offset into it.
+        </p>
+
+        <p>
+            I found a line of code storing the song ID at offset 0x2C and put that value on screen, but it just showed 0. The odd thing was that it flicked to another number whenever I walked through a door. That flicker clued me in that 0x2C is the <b>next</b> song, and it gets cleared once the song starts.
+            The code that clears it first copies the ID to 0x20, which is the current song.
+        </p>
+
+        <h2>Sending in the Cops</h2>
+
+        <p>
+            Every random encounter goes through one function, just after the game picks a Pokémon but before it creates it. The plugin <b>hooks</b> this function so that my code runs first and can swap in a cop at a slightly higher level. The game then carries on as normal and works out the stats and moves itself.
+        </p>
+
+        <h2 id="ai-usage" style="scroll-margin-top: 80px;">How I Used AI</h2>
+
+        <p>
+            I wanted to learn from this project, so for a lot of it I asked Claude to guide me without giving away the answers because the goal here was a learning project and just a bit of fun over christmas. With that steering, I did the memory searches, followed the class name to the battle function, and worked through the music code.
+        </p>
+
+        <p>
+            Claude wrote most of the plugin's code and did the harder detective work, like fixing the blackout and finding the wild encounter function. I have a lot of respect for the people who do this from scratch.
+        </p>
+        
+    </div>
+
+
+
+</body>
+</html>
